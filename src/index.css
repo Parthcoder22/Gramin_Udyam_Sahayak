@@ -2,14 +2,26 @@
 
 @layer base {
   body {
-    font-family: 'Atkinson Hyperlegible', sans-serif;
-    background-color: #F8FAFB;
+    font-family: 'Atkinson Hyperlegible', 'Noto Sans Devanagari', 'Noto Sans Gujarati', sans-serif;
+    background-color: #F4F6F7;
     color: #191C1D;
+    line-height: 1.5;
   }
 
   h1, h2, h3, h4, h5, h6, .font-display, .font-heading {
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', 'Noto Sans Gujarati', sans-serif;
   }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth range sliders for Viability stress test */
+input[type='range'] {
+  height: 6px;
+  border-radius: 999px;
+  cursor: pointer;
 }
 
 @media print {

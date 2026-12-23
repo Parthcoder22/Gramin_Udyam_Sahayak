@@ -1,4 +1,5 @@
 import React from 'react';
+import type { AllocationLineItem, RepaymentEntry, ViabilityMetrics } from './utils/financialEngine';
 
 interface DPRExportProps {
   applicantName: string;
@@ -8,13 +9,22 @@ interface DPRExportProps {
   language: 'EN' | 'HI' | 'GU';
   financialSummary: {
     userContribution: number;
+    effectiveContribution: number;
+    equityShortfall: number;
     maxLoanEligibility: number;
     totalProjectSize: number;
     activeScheme: string;
     interestRate: number;
     tenureMonths: number;
     gracePeriodMonths: number;
+    quarterlyInstallment: number;
+    moratoriumMonthlyInterest: number;
     estimatedEMI: number;
+    capexAmount: number;
+    opexAmount: number;
+    capexPercent: number;
+    opexPercent: number;
+    allocationBreakdown: AllocationLineItem[];
   };
   feasibilityReport: {
     marketReach?: { estimatedCustomers: number; catchmentRadiusKm: number; distributionChannels: string[] };
@@ -22,26 +32,18 @@ interface DPRExportProps {
     swotAnalysis?: { strengths: string[]; weaknesses: string[]; opportunities: string[]; threats: string[] };
     localRisks?: { title: string; description: string; severity: string }[];
     competitorMapping?: { densityIndex: string; summary: string };
-    pricingStrategy?: { suggestedPriceUnit: string; benchmarkPrice: string };
+    pricingStrategy?: { suggestedPriceUnit: string; benchmarkPrice: string; localAvg?: string };
   };
-  repaymentSchedule: { quarter: number; type: string; principalPaid: number; interestPaid: number; balance: number }[];
-  viabilityMetrics: {
-    estimatedMonthlyRevenue: number;
-    estimatedMonthlyExpenses: number;
-    netMonthlySurplus: number;
-    dscr: number;
-    breakEvenMonths: number;
-    viabilityRating: string;
-  } | null;
+  repaymentSchedule: RepaymentEntry[];
+  viabilityMetrics: ViabilityMetrics;
+  ragSources?: string[];
 }
 
 const formatINR = (val: number) =>
   new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(val);
 
-const today = () => {
-  const d = new Date();
-  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
-};
+const today = () =>
+  new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
 
 export default function DPRExport({
   applicantName,
@@ -53,6 +55,7 @@ export default function DPRExport({
   feasibilityReport: fr,
   repaymentSchedule,
   viabilityMetrics: vm,
+  ragSources = [],
 }: DPRExportProps) {
   const totalInterest = (repaymentSchedule || []).reduce((s, q) => s + q.interestPaid, 0);
 
@@ -63,7 +66,7 @@ export default function DPRExport({
         <div className="dpr-cover">
           <div className="dpr-cover-header">
             <p className="dpr-cover-govt">Government of India</p>
-            <p className="dpr-cover-ministry">Ministry of Micro, Small & Medium Enterprises</p>
+            <p className="dpr-cover-ministry">Concessional Credit & Rural Enterprise Advisory</p>
             <hr className="dpr-hr" />
             <h1 className="dpr-cover-title">DETAILED PROJECT REPORT</h1>
             <p className="dpr-cover-subtitle">(Prepared under {fs.activeScheme})</p>
@@ -77,6 +80,7 @@ export default function DPRExport({
                 <tr><td className="dpr-label">Location</td><td className="dpr-value">{location}</td></tr>
                 <tr><td className="dpr-label">Scheme</td><td className="dpr-value">{fs.activeScheme}</td></tr>
                 <tr><td className="dpr-label">Total Project Cost</td><td className="dpr-value">₹{formatINR(fs.totalProjectSize)}</td></tr>
+                <tr><td className="dpr-label">Report Language</td><td className="dpr-value">{language === 'HI' ? 'Hindi (हिंदी)' : language === 'GU' ? 'Gujarati (ગુજરાતી)' : 'English'}</td></tr>
                 <tr><td className="dpr-label">Date of Preparation</td><td className="dpr-value">{today()}</td></tr>
               </tbody>
             </table>
@@ -84,51 +88,64 @@ export default function DPRExport({
 
           <div className="dpr-cover-footer">
             <p>Prepared using <strong>Gramin Udyam Sahayak</strong> AI Advisory Portal</p>
-            <p className="dpr-disclaimer">Government Concessional Credit & Advisory Platform for Rural Micro-Enterprises</p>
+            <p className="dpr-disclaimer">Hyper-Local Business Feasibility & Concessional Financial Structuring Plan</p>
           </div>
         </div>
       </div>
 
-      {/* ═══════════════ PAGE 2: APPLICANT PROFILE & PROJECT SUMMARY ═══════════════ */}
+      {/* ═══════════════ PAGE 2: APPLICANT PROFILE & FINANCIAL STRUCTURING ═══════════════ */}
       <div className="dpr-page">
-        <h2 className="dpr-section-title">1. Applicant Profile & Project Summary</h2>
+        <h2 className="dpr-section-title">1. Applicant Profile & Financial Structuring</h2>
 
         <h3 className="dpr-subsection">1.1 Applicant Information</h3>
         <table className="dpr-table">
           <tbody>
             <tr><td className="dpr-label">Full Name</td><td>{applicantName || '—'}</td></tr>
             <tr><td className="dpr-label">Mobile (Aadhaar-Linked)</td><td>+91 {contactNumber || '—'}</td></tr>
-            <tr><td className="dpr-label">Location</td><td>{location}</td></tr>
-            <tr><td className="dpr-label">Business Category</td><td>{businessCategory}</td></tr>
+            <tr><td className="dpr-label">Location (Village / Block / District)</td><td>{location}</td></tr>
+            <tr><td className="dpr-label">Proposed Business Category</td><td>{businessCategory}</td></tr>
           </tbody>
         </table>
 
-        <h3 className="dpr-subsection">1.2 Financial Summary</h3>
+        <h3 className="dpr-subsection">1.2 Loan Structuring Summary</h3>
         <table className="dpr-table">
           <tbody>
             <tr><td className="dpr-label">Total Project Cost (100%)</td><td className="dpr-value-bold">₹{formatINR(fs.totalProjectSize)}</td></tr>
-            <tr><td className="dpr-label">Borrower's Equity (10%)</td><td>₹{formatINR(fs.userContribution)}</td></tr>
-            <tr><td className="dpr-label">Concessional Loan Amount (90%)</td><td className="dpr-value-bold">₹{formatINR(fs.maxLoanEligibility)}</td></tr>
+            <tr><td className="dpr-label">Borrower Margin Contribution (Required)</td><td>₹{formatINR(fs.effectiveContribution)}{fs.equityShortfall > 0 ? ` (includes ₹${formatINR(fs.equityShortfall)} cap adjustment)` : ' (10%)'}</td></tr>
+            <tr><td className="dpr-label">Concessional Loan Amount (90% capped)</td><td className="dpr-value-bold">₹{formatINR(fs.maxLoanEligibility)}</td></tr>
             <tr><td className="dpr-label">Active Scheme</td><td>{fs.activeScheme}</td></tr>
             <tr><td className="dpr-label">Interest Rate</td><td>{fs.interestRate}% per annum (reducing balance)</td></tr>
             <tr><td className="dpr-label">Tenure</td><td>{fs.tenureMonths} months ({Math.round(fs.tenureMonths / 12)} years)</td></tr>
-            <tr><td className="dpr-label">Moratorium Period</td><td>{fs.gracePeriodMonths} months</td></tr>
-            <tr><td className="dpr-label">Estimated Monthly EMI</td><td className="dpr-value-bold">₹{formatINR(fs.estimatedEMI)} / month</td></tr>
+            <tr><td className="dpr-label">Moratorium Period</td><td>{fs.gracePeriodMonths} months (Interest only: ₹{formatINR(fs.moratoriumMonthlyInterest)}/mo)</td></tr>
+            <tr><td className="dpr-label">Quarterly Installment (Post-Moratorium)</td><td className="dpr-value-bold">₹{formatINR(fs.quarterlyInstallment)} / quarter</td></tr>
+            <tr><td className="dpr-label">Monthly EMI Equivalent</td><td>₹{formatINR(fs.estimatedEMI)} / month</td></tr>
           </tbody>
         </table>
 
-        <h3 className="dpr-subsection">1.3 Fund Allocation</h3>
+        <h3 className="dpr-subsection">1.3 Itemized Fund Allocation (100% of Project Cost)</h3>
         <table className="dpr-table">
-          <tbody>
+          <thead>
             <tr>
-              <td className="dpr-label">Capital Expenditure (70%)</td>
-              <td>₹{formatINR(Math.round(fs.maxLoanEligibility * 0.7))}</td>
-              <td>Machinery, Equipment, Infrastructure</td>
+              <th>Line Item</th>
+              <th>Type</th>
+              <th>Share</th>
+              <th>Amount (₹)</th>
             </tr>
+          </thead>
+          <tbody>
+            {fs.allocationBreakdown.map((item, idx) => (
+              <tr key={idx}>
+                <td>{item.label}</td>
+                <td>{item.category === 'CAPEX' ? 'Capital Expenditure' : 'Working Capital'}</td>
+                <td>{item.percent}%</td>
+                <td>₹{formatINR(item.amount)}</td>
+              </tr>
+            ))}
             <tr>
-              <td className="dpr-label">Working Capital (30%)</td>
-              <td>₹{formatINR(Math.round(fs.maxLoanEligibility * 0.3))}</td>
-              <td>Raw Materials, Initial Operations</td>
+              <td className="dpr-label">Total (CapEx {fs.capexPercent}% / OpEx {fs.opexPercent}%)</td>
+              <td>—</td>
+              <td><strong>100%</strong></td>
+              <td className="dpr-value-bold">₹{formatINR(fs.totalProjectSize)}</td>
             </tr>
           </tbody>
         </table>
@@ -141,10 +158,10 @@ export default function DPRExport({
         <h3 className="dpr-subsection">2.1 Market Reach Assessment</h3>
         <table className="dpr-table">
           <tbody>
-            <tr><td className="dpr-label">Estimated Local Customers</td><td>{fr.marketReach?.estimatedCustomers || '1,250'}+</td></tr>
+            <tr><td className="dpr-label">Estimated Local Customers</td><td>{fr.marketReach?.estimatedCustomers?.toLocaleString('en-IN') || '1,250'}+</td></tr>
             <tr><td className="dpr-label">Catchment Radius</td><td>{fr.marketReach?.catchmentRadiusKm || 5} km</td></tr>
             <tr>
-              <td className="dpr-label">Distribution Channels</td>
+              <td className="dpr-label">Primary Distribution Channels</td>
               <td>{(fr.marketReach?.distributionChannels || ['Local Direct Sales']).join('; ')}</td>
             </tr>
           </tbody>
@@ -159,45 +176,27 @@ export default function DPRExport({
 
         <h3 className="dpr-subsection">2.3 SWOT Analysis</h3>
         <table className="dpr-table dpr-swot-table">
-          <thead>
-            <tr>
-              <th>Strengths</th>
-              <th>Weaknesses</th>
-            </tr>
-          </thead>
+          <thead><tr><th>Strengths</th><th>Weaknesses</th></tr></thead>
           <tbody>
             <tr>
-              <td>
-                <ul>{(fr.swotAnalysis?.strengths || ['Local resources']).map((s, i) => <li key={i}>{s}</li>)}</ul>
-              </td>
-              <td>
-                <ul>{(fr.swotAnalysis?.weaknesses || ['Infrastructure gaps']).map((w, i) => <li key={i}>{w}</li>)}</ul>
-              </td>
+              <td><ul>{(fr.swotAnalysis?.strengths || ['Local resources']).map((s, i) => <li key={i}>{s}</li>)}</ul></td>
+              <td><ul>{(fr.swotAnalysis?.weaknesses || ['Infrastructure gaps']).map((w, i) => <li key={i}>{w}</li>)}</ul></td>
             </tr>
           </tbody>
-          <thead>
-            <tr>
-              <th>Opportunities</th>
-              <th>Threats</th>
-            </tr>
-          </thead>
+          <thead><tr><th>Opportunities</th><th>Threats</th></tr></thead>
           <tbody>
             <tr>
-              <td>
-                <ul>{(fr.swotAnalysis?.opportunities || ['Market growth']).map((o, i) => <li key={i}>{o}</li>)}</ul>
-              </td>
-              <td>
-                <ul>{(fr.swotAnalysis?.threats || ['Competition']).map((t, i) => <li key={i}>{t}</li>)}</ul>
-              </td>
+              <td><ul>{(fr.swotAnalysis?.opportunities || ['Market growth']).map((o, i) => <li key={i}>{o}</li>)}</ul></td>
+              <td><ul>{(fr.swotAnalysis?.threats || ['Competition']).map((t, i) => <li key={i}>{t}</li>)}</ul></td>
             </tr>
           </tbody>
         </table>
 
-        <h3 className="dpr-subsection">2.4 Local Risk Assessment</h3>
+        <h3 className="dpr-subsection">2.4 Localized Threats & Risk Assessment</h3>
         <table className="dpr-table">
           <thead><tr><th>Risk</th><th>Description</th><th>Severity</th></tr></thead>
           <tbody>
-            {(fr.localRisks || [{ title: 'Operational Risk', description: 'General', severity: 'MEDIUM' }]).map((r, idx) => (
+            {(fr.localRisks || []).map((r, idx) => (
               <tr key={idx}>
                 <td className="dpr-label">{r.title}</td>
                 <td>{r.description}</td>
@@ -207,23 +206,27 @@ export default function DPRExport({
           </tbody>
         </table>
 
-        <h3 className="dpr-subsection">2.5 Competitor & Pricing Assessment</h3>
+        <h3 className="dpr-subsection">2.5 Competitor Mapping & Product Market Value</h3>
         <table className="dpr-table">
           <tbody>
             <tr><td className="dpr-label">Competitor Density</td><td>{fr.competitorMapping?.densityIndex || 'LOW'}</td></tr>
-            <tr><td className="dpr-label">Assessment</td><td>{fr.competitorMapping?.summary || 'Manageable competition'}</td></tr>
-            <tr><td className="dpr-label">Suggested Pricing</td><td>{fr.pricingStrategy?.benchmarkPrice || '—'} {fr.pricingStrategy?.suggestedPriceUnit || ''}</td></tr>
+            <tr><td className="dpr-label">Block Assessment</td><td>{fr.competitorMapping?.summary || 'Manageable competition'}</td></tr>
+            <tr><td className="dpr-label">Suggested Pricing Benchmark</td><td>{fr.pricingStrategy?.benchmarkPrice || '—'} {fr.pricingStrategy?.suggestedPriceUnit || ''}</td></tr>
+            <tr><td className="dpr-label">Regional Local Average</td><td>{fr.pricingStrategy?.localAvg || '—'}</td></tr>
           </tbody>
         </table>
+
+        {ragSources.length > 0 && (
+          <p className="dpr-note">Knowledge Base References (RAG): {ragSources.join(', ')}</p>
+        )}
       </div>
 
       {/* ═══════════════ PAGE 4: REPAYMENT SCHEDULE ═══════════════ */}
       <div className="dpr-page">
         <h2 className="dpr-section-title">3. Quarterly Repayment Schedule</h2>
-
         <p className="dpr-note">
           Moratorium Period: {fs.gracePeriodMonths} months (interest-only). Post-moratorium: Reducing-balance quarterly installments.
-          Total Interest Payable: ₹{formatINR(totalInterest)}.
+          Total Interest Payable: ₹{formatINR(totalInterest)} | Total Repayment: ₹{formatINR(fs.maxLoanEligibility + totalInterest)}.
         </p>
 
         <table className="dpr-table dpr-repayment-table">
@@ -233,7 +236,8 @@ export default function DPRExport({
               <th>Type</th>
               <th>Principal (₹)</th>
               <th>Interest (₹)</th>
-              <th>Outstanding Balance (₹)</th>
+              <th>Total (₹)</th>
+              <th>Balance (₹)</th>
             </tr>
           </thead>
           <tbody>
@@ -243,6 +247,7 @@ export default function DPRExport({
                 <td>{entry.type === 'MORATORIUM' ? 'Moratorium' : 'Repayment'}</td>
                 <td>{entry.principalPaid === 0 ? '—' : formatINR(entry.principalPaid)}</td>
                 <td>{formatINR(entry.interestPaid)}</td>
+                <td>{formatINR(entry.totalPayment ?? entry.principalPaid + entry.interestPaid)}</td>
                 <td>{formatINR(entry.balance)}</td>
               </tr>
             ))}
@@ -252,33 +257,39 @@ export default function DPRExport({
 
       {/* ═══════════════ PAGE 5: VIABILITY & UNIT ECONOMICS ═══════════════ */}
       <div className="dpr-page">
-        <h2 className="dpr-section-title">4. Enterprise Viability Assessment</h2>
+        <h2 className="dpr-section-title">4. Enterprise Viability & Operational Costs</h2>
 
-        <h3 className="dpr-subsection">4.1 Unit Economics</h3>
+        <h3 className="dpr-subsection">4.1 Monthly Unit Economics</h3>
         <table className="dpr-table">
           <tbody>
-            <tr><td className="dpr-label">Estimated Monthly Revenue</td><td className="dpr-value-bold">₹{formatINR(vm?.estimatedMonthlyRevenue || 0)}</td></tr>
-            <tr><td className="dpr-label">Estimated Monthly Operating Expenses</td><td>₹{formatINR(vm?.estimatedMonthlyExpenses || 0)}</td></tr>
-            <tr><td className="dpr-label">Net Monthly Surplus</td><td className="dpr-value-bold">₹{formatINR(vm?.netMonthlySurplus || 0)}</td></tr>
-            <tr><td className="dpr-label">Monthly EMI Obligation</td><td>₹{formatINR(fs.estimatedEMI)}</td></tr>
+            <tr><td className="dpr-label">Estimated Monthly Revenue</td><td className="dpr-value-bold">₹{formatINR(vm.estimatedMonthlyRevenue)}</td></tr>
+            <tr><td className="dpr-label">Estimated Monthly Operating Expenses</td><td>₹{formatINR(vm.estimatedMonthlyExpenses)}</td></tr>
+            <tr><td className="dpr-label">Net Monthly Surplus</td><td className="dpr-value-bold">₹{formatINR(vm.netMonthlySurplus)}</td></tr>
+            <tr><td className="dpr-label">Monthly EMI Equivalent</td><td>₹{formatINR(fs.estimatedEMI)}</td></tr>
           </tbody>
         </table>
 
-        <h3 className="dpr-subsection">4.2 Debt Service Coverage Ratio (DSCR)</h3>
+        <h3 className="dpr-subsection">4.2 Itemized Monthly Operational Cost Breakdown</h3>
         <table className="dpr-table">
+          <thead><tr><th>Expense Head</th><th>Estimated Monthly Cost (₹)</th></tr></thead>
           <tbody>
-            <tr><td className="dpr-label">DSCR Value</td><td className="dpr-value-bold">{vm?.dscr?.toFixed(2) || '—'}</td></tr>
-            <tr><td className="dpr-label">Viability Rating</td><td className="dpr-value-bold">{vm?.viabilityRating || '—'}</td></tr>
-            <tr><td className="dpr-label">Break-Even Period</td><td>{vm?.breakEvenMonths || '—'} months</td></tr>
+            {vm.monthlyExpenseBreakdown.map((item, idx) => (
+              <tr key={idx}>
+                <td className="dpr-label">{item.label}</td>
+                <td>₹{formatINR(item.amount)}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
-        <p className="dpr-note">
-          {vm?.viabilityRating === 'STRONG'
-            ? 'The enterprise demonstrates strong debt-servicing capability. Net monthly surplus comfortably exceeds EMI obligations (DSCR > 1.5). Recommended for sanction.'
-            : vm?.viabilityRating === 'MODERATE'
-            ? 'The enterprise shows moderate viability. Surplus covers EMI but with limited buffer (1.0 ≤ DSCR ≤ 1.5). Close monitoring recommended post-disbursement.'
-            : 'Revenue projections indicate that the enterprise may face difficulty in meeting EMI obligations (DSCR < 1.0). Additional income sources or project restructuring may be required.'}
-        </p>
+
+        <h3 className="dpr-subsection">4.3 Debt Service Coverage Ratio (DSCR) & Break-Even</h3>
+        <table className="dpr-table">
+          <tbody>
+            <tr><td className="dpr-label">DSCR Value</td><td className="dpr-value-bold">{vm.dscr.toFixed(2)}</td></tr>
+            <tr><td className="dpr-label">Viability Rating</td><td className="dpr-value-bold">{vm.viabilityRating}</td></tr>
+            <tr><td className="dpr-label">Break-Even Period (incl. interest proxy)</td><td>{vm.breakEvenMonths === 999 ? 'Not reachable at current margin' : `${vm.breakEvenMonths} months`}</td></tr>
+          </tbody>
+        </table>
       </div>
 
       {/* ═══════════════ PAGE 6: DECLARATION & BANK CHECKLIST ═══════════════ */}
@@ -306,18 +317,11 @@ export default function DPRExport({
         <div className="dpr-declaration">
           <p>
             I, <strong>{applicantName || '___________________________'}</strong>, hereby declare that the information
-            provided in this Detailed Project Report is true and correct to the best of my knowledge. I understand that
-            any misrepresentation may result in the cancellation of the loan application and recovery of disbursed amount.
+            provided in this Detailed Project Report is true and correct to the best of my knowledge.
           </p>
           <div className="dpr-signature-block">
-            <div>
-              <p>Date: {today()}</p>
-              <p>Place: {location}</p>
-            </div>
-            <div>
-              <p className="dpr-sig-line">_____________________________</p>
-              <p>Signature of Applicant</p>
-            </div>
+            <div><p>Date: {today()}</p><p>Place: {location}</p></div>
+            <div><p className="dpr-sig-line">_____________________________</p><p>Signature of Applicant</p></div>
           </div>
         </div>
 
@@ -327,18 +331,15 @@ export default function DPRExport({
             <div>
               <p>Name: _____________________________</p>
               <p>Designation: _____________________________</p>
-              <p>Office: District Industries Centre (DIC) / Bank Branch</p>
+              <p>Office: District Industries Centre (DIC) / SCA / Bank Branch</p>
             </div>
-            <div>
-              <p className="dpr-sig-line">_____________________________</p>
-              <p>Signature & Seal</p>
-            </div>
+            <div><p className="dpr-sig-line">_____________________________</p><p>Signature & Seal</p></div>
           </div>
         </div>
 
         <div className="dpr-footer-note">
-          <p>This DPR was generated using the <strong>Gramin Udyam Sahayak</strong> AI-powered advisory platform.</p>
-          <p>Report generated on: {today()} | For queries, contact: National Rural Credit Helpline 1800-180-1111</p>
+          <p>Generated by <strong>Gramin Udyam Sahayak</strong> AI-powered advisory platform on {today()}.</p>
+          <p>National Rural Credit Helpline: 1800-180-1111</p>
         </div>
       </div>
     </div>

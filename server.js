@@ -1,6 +1,13 @@
 // ============================================================
 // Gramin Udyam Sahayak – Express Backend Server
-// Endpoints: POST /api/submit-application, POST /api/generate-advisory
+// Endpoints:
+//   GET  /api/health
+//   POST /api/submit-application
+//   GET  /api/application-status
+//   POST /api/generate-advisory
+//   POST /api/advisor-chat
+//   POST /api/transcribe-voice
+//   GET  /api/mandi-prices, /api/location-lookup, /api/geocode, /api/nearby-businesses
 // ============================================================
 
 import express from 'express';
@@ -32,23 +39,47 @@ if (!GEMINI_API_KEY) {
 }
 
 // ── SDK Initialization ──────────────────────────────────────
-const supabaseKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
+const supabaseKey =
+  process.env.SUPABASE_SECRET_KEY ||
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.SUPABASE_ANON_KEY ||
+  process.env.SUPABASE_PUBLISHABLE_KEY;
+
 const supabase = createClient(SUPABASE_URL, supabaseKey, {
   auth: { persistSession: false },
 });
 const genai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
 const openai = OPENAI_API_KEY ? new OpenAI({ apiKey: OPENAI_API_KEY }) : null;
 
-// Multer memory storage for in-memory audio processing
+// Verified fast Gemini models for voice extraction
+const VOICE_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-flash-lite-latest',
+  'gemini-3.5-flash',
+  'gemini-3.6-flash',
+  'gemini-3.8-flash',
+  'gemini-flash-latest',
+];
+
+const VALID_CATEGORIES = [
+  'Dairy & Livestock',
+  'Handloom & Textiles',
+  'Grocery & Retail',
+  'Agro-Processing',
+  'Handicrafts',
+  'Bakery & Food Processing',
+  'Soap & Home Care',
+  'Tailoring & Garments',
+];
+
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 25 * 1024 * 1024 }, // 25MB max
+  limits: { fileSize: 25 * 1024 * 1024 },
 });
 
-// Local fallback store for applications if Supabase is offline or paused
+// Local fallback store when Supabase is offline/paused
 const localApplications = [];
 
-// ── Express Setup ───────────────────────────────────────────
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -60,8 +91,8 @@ app.get('/api/health', (_req, res) => {
 
 // ─────────────────────────────────────────────────────────────
 // POST /api/submit-application
-// Receives the loan application payload, validates fields,
-// attempts Supabase insert (with timeout), and falls back gracefully.
+// Validates fields, caps loan amount server-side, stores in Supabase
+// (with graceful fallback to local store if offline).
 // ─────────────────────────────────────────────────────────────
 app.post('/api/submit-application', async (req, res) => {
   try {
@@ -76,26 +107,27 @@ app.post('/api/submit-application', async (req, res) => {
       scheme_type,
     } = req.body;
 
-    // ── Field Validation ──────────────────────────────────
     const errors = [];
-
     if (!applicant_name || typeof applicant_name !== 'string' || applicant_name.trim().length < 2) {
       errors.push('applicant_name is required (min 2 characters).');
     }
-    if (!mobile_number || !/^[0-9]{10}$/.test(mobile_number)) {
+    if (!mobile_number || !/^[0-9]{10}$/.test(String(mobile_number).trim())) {
       errors.push('mobile_number must be a valid 10-digit number.');
     }
     if (!location || typeof location !== 'string' || location.trim().length < 2) {
       errors.push('location is required.');
     }
-    if (!sector || typeof sector !== 'string') {
+    if (!sector || typeof sector !== 'string' || sector.trim().length < 2) {
       errors.push('sector is required.');
     }
-    if (margin_money === undefined || margin_money === null || Number(margin_money) < 0) {
-      errors.push('margin_money must be a non-negative number.');
+    if (margin_money === undefined || margin_money === null || Number(margin_money) <= 0) {
+      errors.push('margin_money must be a positive number.');
     }
     if (total_project_size === undefined || Number(total_project_size) <= 0) {
       errors.push('total_project_size must be a positive number.');
+    }
+    if (Number(total_project_size) > 5000000) {
+      errors.push('Projects above ₹50,00,000 exceed SCA concessional loan limits. Please adjust margin or apply via CGTMSE/Stand-Up India.');
     }
     if (loan_eligibility === undefined || Number(loan_eligibility) <= 0) {
       errors.push('loan_eligibility must be a positive number.');
@@ -108,20 +140,25 @@ app.post('/api/submit-application', async (req, res) => {
       return res.status(400).json({ success: false, errors });
     }
 
+    // Recompute capped eligibility server-side for integrity
+    const projectNum = Number(total_project_size);
+    const derivedScheme = projectNum <= 140000 ? 'Micro Finance' : 'Term Loan';
+    const maxCap = derivedScheme === 'Micro Finance' ? 125000 : 4500000;
+    const safeLoan = Math.min(Math.round(projectNum * 0.9), maxCap);
+
     const applicationRecord = {
       applicant_name: applicant_name.trim(),
-      mobile_number,
+      mobile_number: String(mobile_number).trim(),
       location: location.trim(),
       sector: sector.trim(),
       margin_money: Number(margin_money),
-      total_project_size: Number(total_project_size),
-      loan_eligibility: Number(loan_eligibility),
-      scheme_type,
+      total_project_size: projectNum,
+      loan_eligibility: safeLoan,
+      scheme_type: derivedScheme,
       status: 'PENDING',
       created_at: new Date().toISOString(),
     };
 
-    // ── Attempt Insert into Supabase with Timeout ─────────
     let supabaseResult = null;
     try {
       const insertPromise = supabase
@@ -129,12 +166,9 @@ app.post('/api/submit-application', async (req, res) => {
         .insert([applicationRecord])
         .select()
         .single();
-
-      // Set a 3.5s timeout on Supabase call
       const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('Supabase request timed out (project may be paused)')), 3500)
+        setTimeout(() => reject(new Error('Supabase request timed out')), 4000)
       );
-
       const { data, error } = await Promise.race([insertPromise, timeoutPromise]);
       if (error) {
         console.warn('Supabase DB notice:', error.message);
@@ -145,7 +179,6 @@ app.post('/api/submit-application', async (req, res) => {
       console.warn('Supabase connection notice (falling back to local session store):', dbErr.message);
     }
 
-    // ── If Supabase succeeded, return Supabase record ─────
     if (supabaseResult && supabaseResult.id) {
       return res.status(201).json({
         success: true,
@@ -154,6 +187,7 @@ app.post('/api/submit-application', async (req, res) => {
           applicationId: supabaseResult.id,
           applicantName: supabaseResult.applicant_name,
           schemeType: supabaseResult.scheme_type,
+          loanEligibility: supabaseResult.loan_eligibility,
           status: supabaseResult.status,
           createdAt: supabaseResult.created_at,
           source: 'Supabase Cloud DB',
@@ -161,12 +195,8 @@ app.post('/api/submit-application', async (req, res) => {
       });
     }
 
-    // ── Fallback: Local in-memory application store ───────
     const fallbackId = `GUS-${Date.now().toString(36).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
-    const localRecord = {
-      ...applicationRecord,
-      id: fallbackId,
-    };
+    const localRecord = { ...applicationRecord, id: fallbackId };
     localApplications.push(localRecord);
 
     return res.status(201).json({
@@ -176,6 +206,7 @@ app.post('/api/submit-application', async (req, res) => {
         applicationId: fallbackId,
         applicantName: localRecord.applicant_name,
         schemeType: localRecord.scheme_type,
+        loanEligibility: localRecord.loan_eligibility,
         status: localRecord.status,
         createdAt: localRecord.created_at,
         source: 'Local Enterprise Session Store',
@@ -183,26 +214,113 @@ app.post('/api/submit-application', async (req, res) => {
     });
   } catch (err) {
     console.error('Unexpected error in /api/submit-application:', err);
-    return res.status(500).json({
-      success: false,
-      error: err?.message || 'Internal server error.',
-    });
+    return res.status(500).json({ success: false, error: err?.message || 'Internal server error.' });
   }
 });
 
 // ─────────────────────────────────────────────────────────────
-// Advisory RAG Router: POST /api/generate-advisory
-// (Deterministic Financial Calculations + Supabase pgvector + Gemini RAG)
+// GET /api/application-status?applicationId=...&mobile=...
+// Privacy-safe status lookup requiring BOTH applicationId and mobile number
 // ─────────────────────────────────────────────────────────────
+app.get('/api/application-status', async (req, res) => {
+  try {
+    const applicationId = String(req.query.applicationId || '').trim();
+    const mobile = String(req.query.mobile || '').trim();
+
+    if (!applicationId || !/^[0-9]{10}$/.test(mobile)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Please provide both a valid applicationId and 10-digit mobile number.',
+      });
+    }
+
+    // 1. Check local session store first
+    const localMatch = localApplications.find(
+      (a) => a.id.toLowerCase() === applicationId.toLowerCase() && a.mobile_number === mobile
+    );
+    if (localMatch) {
+      return res.json({
+        success: true,
+        data: {
+          applicationId: localMatch.id,
+          applicantName: localMatch.applicant_name,
+          sector: localMatch.sector,
+          location: localMatch.location,
+          schemeType: localMatch.scheme_type,
+          loanEligibility: localMatch.loan_eligibility,
+          status: localMatch.status,
+          createdAt: localMatch.created_at,
+          source: 'Local Enterprise Session Store',
+        },
+      });
+    }
+
+    // 2. Check Supabase via RPC (works even with hardened RLS) or direct match
+    try {
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('get_loan_application_status', {
+        p_application_id: applicationId,
+        p_mobile: mobile,
+      });
+      if (!rpcErr && Array.isArray(rpcData) && rpcData.length > 0) {
+        const row = rpcData[0];
+        return res.json({
+          success: true,
+          data: {
+            applicationId: row.id,
+            applicantName: row.applicant_name,
+            sector: row.sector,
+            location: row.location,
+            schemeType: row.scheme_type,
+            loanEligibility: row.loan_eligibility,
+            status: row.status,
+            createdAt: row.created_at,
+            source: 'Supabase Cloud DB',
+          },
+        });
+      }
+
+      const { data: rowData, error: rowErr } = await supabase
+        .from('loan_applications')
+        .select('id, applicant_name, sector, location, scheme_type, loan_eligibility, status, created_at')
+        .eq('id', applicationId)
+        .eq('mobile_number', mobile)
+        .maybeSingle();
+      if (!rowErr && rowData) {
+        return res.json({
+          success: true,
+          data: {
+            applicationId: rowData.id,
+            applicantName: rowData.applicant_name,
+            sector: rowData.sector,
+            location: rowData.location,
+            schemeType: rowData.scheme_type,
+            loanEligibility: rowData.loan_eligibility,
+            status: rowData.status,
+            createdAt: rowData.created_at,
+            source: 'Supabase Cloud DB',
+          },
+        });
+      }
+    } catch (dbErr) {
+      console.warn('Supabase status lookup notice:', dbErr.message);
+    }
+
+    return res.status(404).json({
+      success: false,
+      error: 'No matching application found. Verify your Application ID and Aadhaar-linked mobile number.',
+    });
+  } catch (err) {
+    console.error('Error in /api/application-status:', err);
+    return res.status(500).json({ success: false, error: err?.message || 'Internal server error.' });
+  }
+});
+
+// ── Routers ─────────────────────────────────────────────────
 app.use('/api', advisoryRouter);
 app.use('/api', localdataRouter);
 
-
 // ─────────────────────────────────────────────────────────────
 // POST /api/transcribe-voice
-// Receives in-memory audio upload (form field: 'audio'),
-// transcribes with OpenAI Whisper (whisper-1),
-// and extracts { location, marginMoney, businessCategory } using Gemini.
 // ─────────────────────────────────────────────────────────────
 app.post('/api/transcribe-voice', upload.single('audio'), async (req, res) => {
   try {
@@ -213,52 +331,64 @@ app.post('/api/transcribe-voice', upload.single('audio'), async (req, res) => {
       });
     }
 
-    console.log(`\n🎤 [Voice Upload Received]: ${req.file.size} bytes (${req.file.mimetype || 'audio/webm'})`);
+    const langHint = req.body?.language;
+    console.log(`\n🎤 [Voice Upload]: ${req.file.size} bytes (${req.file.mimetype || 'audio/webm'}) lang=${langHint || 'auto'}`);
 
     let transcriptionText = '';
 
-    // 1. Transcribe with OpenAI Whisper
+    // 1. Try OpenAI Whisper if key configured
     if (openai) {
       try {
         const audioFile = await toFile(req.file.buffer, 'recording.webm', {
           type: req.file.mimetype || 'audio/webm',
         });
-        const whisperResponse = await openai.audio.transcriptions.create({
-          file: audioFile,
-          model: 'whisper-1',
-        });
+        const whisperParams = { file: audioFile, model: 'whisper-1' };
+        if (langHint === 'HI') whisperParams.language = 'hi';
+        if (langHint === 'GU') whisperParams.language = 'gu';
+        const whisperResponse = await openai.audio.transcriptions.create(whisperParams);
         transcriptionText = whisperResponse.text?.trim() || '';
-        console.log('🎙️ [OpenAI Whisper-1 Transcript]:', transcriptionText);
       } catch (whisperErr) {
-        console.warn('OpenAI Whisper transcription failed:', whisperErr.message);
+        console.warn('OpenAI Whisper failed:', whisperErr.message);
       }
-    } else {
-      console.log('ℹ️ OPENAI_API_KEY not set in .env. Using Gemini direct audio transcription fallback...');
     }
 
-    // Direct Gemini Audio Fallback if OpenAI key is not set or Whisper failed
+    const normalizeCategory = (cat) =>
+      VALID_CATEGORIES.find((c) => c.toLowerCase() === String(cat || '').toLowerCase()) || 'Dairy & Livestock';
+
+    const parseJsonSafe = (raw) => {
+      let jsonStr = raw;
+      const fenceMatch = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      if (fenceMatch) {
+        jsonStr = fenceMatch[1].trim();
+      } else {
+        const f = raw.indexOf('{');
+        const l = raw.lastIndexOf('}');
+        if (f !== -1 && l > f) jsonStr = raw.slice(f, l + 1).trim();
+      }
+      return JSON.parse(jsonStr);
+    };
+
+    // 2. Direct Gemini audio fallback
     if (!transcriptionText) {
       const base64Audio = req.file.buffer.toString('base64');
-      const audioMimeType = req.file.mimetype && req.file.mimetype.startsWith('audio/')
-        ? req.file.mimetype
-        : 'audio/webm';
+      const audioMimeType =
+        req.file.mimetype && req.file.mimetype.startsWith('audio/') ? req.file.mimetype : 'audio/webm';
 
-      const directAudioPrompt = `Listen carefully to this audio recording from an Indian rural micro-entrepreneur or loan applicant.
-1. Transcribe the spoken text accurately (Hindi, English, or Hinglish).
-2. Extract these 3 key fields:
-   - "location": Village/Block/District name (default 'Rampur, Block 3' if not specified)
-   - "marginMoney": Numerical amount in INR of borrower contribution (default 14000 if not specified)
-   - "businessCategory": One of exactly: 'Dairy & Livestock', 'Handloom & Textiles', 'Grocery & Retail', 'Agro-Processing', 'Handicrafts' (default 'Dairy & Livestock')
-
-Return ONLY a valid JSON object matching:
+      const directAudioPrompt = `Listen carefully to this audio recording from an Indian rural micro-entrepreneur (Hindi, Gujarati, English, or Hinglish).
+1. Transcribe the spoken text accurately.
+2. Extract:
+   - "location": Village/Block/District name (default 'Rampur, Block 3')
+   - "marginMoney": Numeric INR amount (default 14000)
+   - "businessCategory": Best match from EXACTLY: ${VALID_CATEGORIES.map((c) => `'${c}'`).join(', ')} (default 'Dairy & Livestock')
+Return ONLY valid JSON:
 {
-  "transcription": "<exact spoken transcript>",
-  "location": "<location string>",
+  "transcription": "<transcript>",
+  "location": "<location>",
   "marginMoney": <number>,
-  "businessCategory": "<category string>"
+  "businessCategory": "<category>"
 }`;
 
-      for (const model of ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-1.5-flash']) {
+      for (const model of VOICE_MODELS) {
         try {
           const geminiAudioRes = await genai.models.generateContent({
             model,
@@ -267,88 +397,38 @@ Return ONLY a valid JSON object matching:
                 role: 'user',
                 parts: [
                   { text: directAudioPrompt },
-                  {
-                    inlineData: {
-                      mimeType: audioMimeType,
-                      data: base64Audio,
-                    },
-                  },
+                  { inlineData: { mimeType: audioMimeType, data: base64Audio } },
                 ],
               },
             ],
           });
           const raw = geminiAudioRes.text?.trim() || '';
-          let jsonString = raw;
-          const fenceMatch = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
-          if (fenceMatch) jsonString = fenceMatch[1].trim();
-
-          const parsed = JSON.parse(jsonString);
+          const parsed = parseJsonSafe(raw);
           if (parsed && typeof parsed === 'object') {
-            const validCategories = [
-              'Dairy & Livestock',
-              'Handloom & Textiles',
-              'Grocery & Retail',
-              'Agro-Processing',
-              'Handicrafts',
-            ];
-            const matchedCategory = validCategories.find(
-              (c) => c.toLowerCase() === (parsed.businessCategory || '').toLowerCase()
-            ) || 'Dairy & Livestock';
-
-            console.log('🤖 [Gemini Audio Direct Result]:', parsed);
             return res.json({
               success: true,
               transcript: parsed.transcription || 'Voice recording processed',
               data: {
                 location: String(parsed.location || 'Rampur, Block 3').trim(),
                 marginMoney: Number(parsed.marginMoney) > 0 ? Number(parsed.marginMoney) : 14000,
-                businessCategory: matchedCategory,
+                businessCategory: normalizeCategory(parsed.businessCategory),
               },
             });
           }
-        } catch (gemAudioErr) {
-          console.warn(`Gemini audio processing with ${model} failed:`, gemAudioErr.message);
+        } catch (gemErr) {
+          console.warn(`Gemini audio ${model} failed:`, gemErr.message?.slice(0, 80));
         }
       }
     }
 
-    // 2. Extract values using Gemini from the Whisper transcription
+    // 3. Extract structured fields from Whisper transcript
     if (transcriptionText) {
-      const extractionPrompt = `You are a strict data extraction system for the Indian rural credit advisory portal "Gramin Udyam Sahayak".
-The user spoke the following query:
+      const extractionPrompt = `Extract 3 fields from this Indian rural entrepreneur voice query:
 "${transcriptionText}"
-
-Extract the following three values from the text and return ONLY a valid JSON object:
-1. "location": The village, block, district, or town mentioned (e.g. 'Rampur, Block 3' or 'Anand, Gujarat'). If none mentioned, return 'Rampur, Block 3'.
-2. "marginMoney": The numerical borrower contribution / margin money amount in Indian Rupees (e.g., if user says '15000' or 'bees hazar' or '25 thousand', return 15000, 20000, or 25000). Return only the number. If none mentioned, return 14000.
-3. "businessCategory": MUST BE EXACTLY ONE OF:
-   - "Dairy & Livestock" (e.g. dairy, milk, cows, buffalo, livestock, pashupalan)
-   - "Handloom & Textiles" (e.g. weaving, clothes, sari, fabric, garments, bunkar, silai)
-   - "Grocery & Retail" (e.g. kirana shop, grocery store, general retail)
-   - "Agro-Processing" (e.g. flour mill, spice processing, oil expeller, grain milling)
-   - "Handicrafts" (e.g. pottery, wooden crafts, clay, bamboo, hastshilp)
-   Choose the best match. If not clearly specified, default to "Dairy & Livestock".
-
-Return ONLY a valid JSON object matching this schema:
-{
-  "location": string,
-  "marginMoney": number,
-  "businessCategory": string
-}`;
-
-      let rawExtractionText = '';
-      for (const model of ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-1.5-flash', 'gemini-3.7-flash']) {
-        try {
-          const extractRes = await genai.models.generateContent({
-            model,
-            contents: extractionPrompt,
-          });
-          rawExtractionText = extractRes.text?.trim() || '';
-          if (rawExtractionText) break;
-        } catch (extErr) {
-          console.warn(`Gemini extraction with ${model} failed:`, extErr.message);
-        }
-      }
+Return ONLY valid JSON:
+- "location": Village/Block/District (default 'Rampur, Block 3')
+- "marginMoney": Number in INR (default 14000)
+- "businessCategory": EXACTLY ONE OF ${VALID_CATEGORIES.map((c) => `"${c}"`).join(', ')} (default "Dairy & Livestock")`;
 
       let parsedResult = {
         location: 'Rampur, Block 3',
@@ -356,48 +436,27 @@ Return ONLY a valid JSON object matching this schema:
         businessCategory: 'Dairy & Livestock',
       };
 
-      if (rawExtractionText) {
-        let jsonStr = rawExtractionText;
-        const fenceMatch = rawExtractionText.match(/```(?:json)?\s*([\s\S]*?)```/i);
-        if (fenceMatch) {
-          jsonStr = fenceMatch[1].trim();
-        } else {
-          const firstBrace = rawExtractionText.indexOf('{');
-          const lastBrace = rawExtractionText.lastIndexOf('}');
-          if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-            jsonStr = rawExtractionText.slice(firstBrace, lastBrace + 1).trim();
-          }
-        }
+      for (const model of VOICE_MODELS) {
         try {
-          parsedResult = JSON.parse(jsonStr);
-        } catch (jsonErr) {
-          console.warn('Failed to parse Gemini extraction JSON:', jsonErr.message);
+          const extractRes = await genai.models.generateContent({ model, contents: extractionPrompt });
+          const raw = extractRes.text?.trim() || '';
+          if (raw) {
+            parsedResult = parseJsonSafe(raw);
+            break;
+          }
+        } catch (extErr) {
+          console.warn(`Gemini extraction ${model} failed:`, extErr.message?.slice(0, 80));
         }
       }
-
-      const validCategories = [
-        'Dairy & Livestock',
-        'Handloom & Textiles',
-        'Grocery & Retail',
-        'Agro-Processing',
-        'Handicrafts',
-      ];
-      const finalCategory = validCategories.find(
-        (c) => c.toLowerCase() === (parsedResult.businessCategory || '').toLowerCase()
-      ) || 'Dairy & Livestock';
-
-      const finalData = {
-        location: String(parsedResult.location || 'Rampur, Block 3').trim(),
-        marginMoney: Number(parsedResult.marginMoney) > 0 ? Number(parsedResult.marginMoney) : 14000,
-        businessCategory: finalCategory,
-      };
-
-      console.log('✅ [Voice Autofill Extracted Data]:', finalData);
 
       return res.json({
         success: true,
         transcript: transcriptionText,
-        data: finalData,
+        data: {
+          location: String(parsedResult.location || 'Rampur, Block 3').trim(),
+          marginMoney: Number(parsedResult.marginMoney) > 0 ? Number(parsedResult.marginMoney) : 14000,
+          businessCategory: normalizeCategory(parsedResult.businessCategory),
+        },
       });
     }
 

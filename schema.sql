@@ -31,14 +31,55 @@ CREATE INDEX IF NOT EXISTS idx_loan_applications_sector ON loan_applications (se
 ALTER TABLE loan_applications ENABLE ROW LEVEL SECURITY;
 
 -- 6. Allow inserts from the anon key (public portal submissions)
+DROP POLICY IF EXISTS "Allow public insert" ON loan_applications;
 CREATE POLICY "Allow public insert" ON loan_applications
   FOR INSERT
   WITH CHECK (true);
 
--- 7. Allow selects from the anon key (for status lookups)
-CREATE POLICY "Allow public select" ON loan_applications
-  FOR SELECT
-  USING (true);
+-- 7. Harden SELECT: prevent leaking other applicants' names & Aadhaar-linked mobile numbers.
+DROP POLICY IF EXISTS "Allow public select" ON loan_applications;
+DROP POLICY IF EXISTS "Allow service role read applications" ON loan_applications;
+CREATE POLICY "Allow service role read applications" ON loan_applications
+  FOR ALL
+  TO service_role
+  USING (true)
+  WITH CHECK (true);
+
+-- 7b. Privacy-safe RPC: applicant can only check their own status with BOTH ID and mobile number.
+CREATE OR REPLACE FUNCTION get_loan_application_status (
+  p_application_id UUID,
+  p_mobile TEXT
+)
+RETURNS TABLE (
+  id UUID,
+  applicant_name TEXT,
+  sector TEXT,
+  location TEXT,
+  scheme_type TEXT,
+  loan_eligibility NUMERIC,
+  status TEXT,
+  created_at TIMESTAMPTZ
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+  RETURN QUERY
+  SELECT
+    la.id,
+    la.applicant_name,
+    la.sector,
+    la.location,
+    la.scheme_type,
+    la.loan_eligibility,
+    la.status,
+    la.created_at
+  FROM loan_applications la
+  WHERE la.id = p_application_id
+    AND la.mobile_number = p_mobile
+  LIMIT 1;
+END;
+$$;
 
 -- ============================================================
 -- RAG Architecture: Vector Embeddings for Document Chunks

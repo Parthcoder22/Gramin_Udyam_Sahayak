@@ -1,114 +1,151 @@
 // =============================================================================
-// Gramin Udyam Sahayak – Service Worker (Offline-First PWA)
-// Strategy: Network-first for API, Cache-first for static assets
+// Gramin Udyam Sahayak – Service Worker (Offline-First PWA with IndexedDB Queue)
+// Strategy: Network-first for API, Cache-first for static assets,
+//           IndexedDB queue + Background Sync for offline loan submissions
 // =============================================================================
 
-const CACHE_NAME = 'gus-cache-v1';
-const STATIC_ASSETS = [
-  '/',
-  '/index.html',
-  '/src/main.tsx',
-];
-const API_CACHE_NAME = 'gus-api-cache-v1';
+const CACHE_NAME = 'gus-cache-v2';
+const API_CACHE_NAME = 'gus-api-cache-v2';
+const IDB_NAME = 'gus-offline-db';
+const IDB_STORE = 'pending_applications';
+const STATIC_ASSETS = ['/', '/index.html', '/manifest.json', '/assets/icon.svg'];
 
-// ── Install: Pre-cache static assets ─────────────────────────────────────────
+// ── IndexedDB Helpers ────────────────────────────────────────────────────────
+function openOfflineDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = (event) => {
+      const db = event.target.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        db.createObjectStore(IDB_STORE, { keyPath: 'localId' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function queueApplication(record) {
+  const db = await openOfflineDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).put(record);
+    tx.oncomplete = () => resolve(record);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function getAllPendingApplications() {
+  const db = await openOfflineDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readonly');
+    const req = tx.objectStore(IDB_STORE).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function removePendingApplication(localId) {
+  const db = await openOfflineDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).delete(localId);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+// ── Install ──────────────────────────────────────────────────────────────────
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      console.log('[SW] Pre-caching static assets');
-      return cache.addAll(STATIC_ASSETS).catch((err) => {
-        console.warn('[SW] Pre-cache partial failure (expected in dev):', err.message);
-      });
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS).catch(() => {}))
   );
   self.skipWaiting();
 });
 
-// ── Activate: Clean old caches ───────────────────────────────────────────────
+// ── Activate ─────────────────────────────────────────────────────────────────
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames
+    caches.keys().then((names) =>
+      Promise.all(
+        names
           .filter((name) => name !== CACHE_NAME && name !== API_CACHE_NAME)
           .map((name) => caches.delete(name))
-      );
-    })
+      )
+    )
   );
   self.clients.claim();
 });
 
-// ── Fetch: Network-first for API, Cache-first for static ─────────────────────
+// ── Fetch ────────────────────────────────────────────────────────────────────
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Skip non-GET requests (POST submissions are handled via background sync)
   if (request.method !== 'GET') {
-    // Queue POST /api/submit-application for background sync if offline
     if (request.method === 'POST' && url.pathname === '/api/submit-application') {
       event.respondWith(
         fetch(request.clone()).catch(async () => {
-          // Store the application data for retry
           const body = await request.clone().json();
-          const pendingApps = JSON.parse(localStorage?.getItem?.('gus_pending_apps') || '[]');
-          pendingApps.push({ ...body, _pendingAt: Date.now() });
+          const localId = `OFFLINE-${Date.now().toString(36).toUpperCase()}`;
           try {
-            // Note: localStorage is not available in SW, use IDB or postMessage
-            // For simplicity, return a synthetic success response
-          } catch (e) {}
+            await queueApplication({ localId, payload: body, queuedAt: new Date().toISOString() });
+            if (self.registration.sync) {
+              self.registration.sync.register('sync-applications').catch(() => {});
+            }
+          } catch (err) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: 'Offline queue storage failed. Please reconnect and resubmit.',
+              }),
+              { status: 503, headers: { 'Content-Type': 'application/json' } }
+            );
+          }
+
           return new Response(
             JSON.stringify({
               success: true,
-              message: 'Application queued offline. Will be submitted when connection is restored.',
+              message: 'Application saved safely offline in your device queue. It will auto-submit when online.',
               data: {
-                applicationId: `OFFLINE-${Date.now().toString(36).toUpperCase()}`,
+                applicationId: localId,
                 applicantName: body.applicant_name,
                 schemeType: body.scheme_type,
                 status: 'QUEUED_OFFLINE',
                 createdAt: new Date().toISOString(),
-                source: 'Offline Queue',
+                source: 'Offline IndexedDB Queue',
               },
             }),
-            { status: 201, headers: { 'Content-Type': 'application/json' } }
+            { status: 202, headers: { 'Content-Type': 'application/json' } }
           );
         })
       );
-      return;
     }
     return;
   }
 
-  // API requests: Network-first with cache fallback
+  // Network-first for API GET requests
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          // Cache successful API responses
           if (response.ok) {
-            const responseClone = response.clone();
-            caches.open(API_CACHE_NAME).then((cache) => {
-              cache.put(request, responseClone);
-            });
+            const clone = response.clone();
+            caches.open(API_CACHE_NAME).then((cache) => cache.put(request, clone));
           }
           return response;
         })
         .catch(async () => {
-          // Return cached API response if available
-          const cachedResponse = await caches.match(request);
-          if (cachedResponse) {
-            console.log('[SW] Serving cached API response for:', url.pathname);
-            return cachedResponse;
-          }
-          // Return offline fallback for advisory endpoint
+          const cached = await caches.match(request);
+          if (cached) return cached;
           if (url.pathname === '/api/health') {
             return new Response(
-              JSON.stringify({ success: true, message: 'Offline mode. Cached data available.', offline: true }),
+              JSON.stringify({ success: true, message: 'Offline mode.', offline: true }),
               { headers: { 'Content-Type': 'application/json' } }
             );
           }
           return new Response(
-            JSON.stringify({ success: false, error: 'You are offline and no cached data is available.' }),
+            JSON.stringify({ success: false, error: 'Offline and no cached response available.' }),
             { status: 503, headers: { 'Content-Type': 'application/json' } }
           );
         })
@@ -116,19 +153,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets: Cache-first
+  // Cache-first for static assets
   event.respondWith(
-    caches.match(request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
+    caches.match(request).then((cached) => {
+      if (cached) return cached;
       return fetch(request).then((response) => {
-        // Cache successful static responses
-        if (response.ok && (url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname.endsWith('.html'))) {
-          const responseClone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(request, responseClone);
-          });
+        if (
+          response.ok &&
+          (url.pathname.endsWith('.js') ||
+            url.pathname.endsWith('.css') ||
+            url.pathname.endsWith('.html') ||
+            url.pathname.endsWith('.svg'))
+        ) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
         }
         return response;
       });
@@ -136,7 +174,7 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// ── Background Sync: Retry queued applications ───────────────────────────────
+// ── Background Sync Replay ───────────────────────────────────────────────────
 self.addEventListener('sync', (event) => {
   if (event.tag === 'sync-applications') {
     event.waitUntil(syncPendingApplications());
@@ -144,6 +182,23 @@ self.addEventListener('sync', (event) => {
 });
 
 async function syncPendingApplications() {
-  // This would integrate with IndexedDB in a full implementation
-  console.log('[SW] Background sync triggered for pending applications');
+  const pending = await getAllPendingApplications();
+  for (const item of pending) {
+    try {
+      const res = await fetch('/api/submit-application', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(item.payload),
+      });
+      if (res.ok) {
+        await removePendingApplication(item.localId);
+        const clients = await self.clients.matchAll();
+        clients.forEach((client) =>
+          client.postMessage({ type: 'OFFLINE_APP_SYNCED', localId: item.localId })
+        );
+      }
+    } catch {
+      // Remain queued until next sync attempt
+    }
+  }
 }

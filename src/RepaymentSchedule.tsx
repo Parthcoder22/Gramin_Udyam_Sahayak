@@ -1,22 +1,21 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, Calendar, Info } from 'lucide-react';
+import type { AllocationLineItem, RepaymentEntry } from './utils/financialEngine';
 
-export interface RepaymentEntry {
-  quarter: number;
-  type: 'MORATORIUM' | 'REPAYMENT';
-  principalPaid: number;
-  interestPaid: number;
-  balance: number;
-}
+export type { RepaymentEntry };
 
 interface RepaymentScheduleProps {
   schedule: RepaymentEntry[];
   totalLoan: number;
+  totalProjectSize: number;
   interestRate: number;
   tenureMonths: number;
   gracePeriodMonths: number;
   capexAmount: number;
   opexAmount: number;
+  capexPercent: number;
+  opexPercent: number;
+  allocationBreakdown?: AllocationLineItem[];
   language: 'EN' | 'HI' | 'GU';
 }
 
@@ -26,19 +25,29 @@ const LABELS: Record<string, Record<string, string>> = {
     HI: 'त्रैमासिक पुनर्भुगतान एवं ऋण स्थगन अनुसूची',
     GU: 'ત્રિમાસિક ચુકવણી અને મોરેટોરિયમ શેડ્યૂલ',
   },
-  quarter: { EN: 'Qtr', HI: 'तिमाही', GU: 'ત્રિમાસ' },
-  type: { EN: 'Type', HI: 'प्रकार', GU: 'પ્રકાર' },
+  quarter: { EN: 'Quarter', HI: 'तिमाही', GU: 'ત્રિમાસ' },
   principal: { EN: 'Principal', HI: 'मूलधन', GU: 'મૂળધન' },
   interest: { EN: 'Interest', HI: 'ब्याज', GU: 'વ્યાજ' },
-  balance: { EN: 'Balance', HI: 'शेष राशि', GU: 'બાકી રકમ' },
-  moratorium: { EN: 'Interest Only', HI: 'केवल ब्याज', GU: 'ફક્ત વ્યાજ' },
-  repayment: { EN: 'P + I', HI: 'मूलधन + ब्याज', GU: 'મૂળધન + વ્યાજ' },
-  allocationTitle: { EN: 'Fund Allocation Breakdown', HI: 'निधि आवंटन विवरण', GU: 'ભંડોળ ફાળવણી વિગત' },
-  capex: { EN: 'Capital Expenditure (Machinery / Equipment)', HI: 'पूंजीगत व्यय (मशीनरी / उपकरण)', GU: 'મૂડી ખર્ચ (મશીનરી / સાધન)' },
-  opex: { EN: 'Working Capital (Raw Material / Operations)', HI: 'कार्यशील पूंजी (कच्चा माल / संचालन)', GU: 'કાર્યકારી મૂડી (કાચો માલ / સંચાલન)' },
+  total: { EN: 'Total', HI: 'कुल', GU: 'કુલ' },
+  balance: { EN: 'Balance', HI: 'शेष राशि', GU: 'બાકી' },
+  moratorium: { EN: 'Grace', HI: 'स्थगन', GU: 'મોરેટો.' },
+  repayment: { EN: 'P+I', HI: 'किस्त', GU: 'હપ્તો' },
+  allocationTitle: {
+    EN: 'Fund Allocation (100% Project Cost)',
+    HI: 'निधि आवंटन (100% परियोजना लागत)',
+    GU: 'ભંડોળ ફાળવણી (100% પ્રોજેક્ટ ખર્ચ)',
+  },
+  capex: { EN: 'CapEx (Fixed Assets)', HI: 'पूंजीगत व्यय (संपत्ति)', GU: 'મૂડી ખર્ચ (મિલકત)' },
+  opex: { EN: 'OpEx (Working Capital)', HI: 'कार्यशील पूंजी', GU: 'કાર્યકારી મૂડી' },
   showAll: { EN: 'Show Full Schedule', HI: 'पूरी अनुसूची दिखाएं', GU: 'પૂરું શેડ્યૂલ બતાવો' },
   collapse: { EN: 'Collapse Schedule', HI: 'अनुसूची छुपाएं', GU: 'શેડ્યૂલ છુપાવો' },
   totalInterest: { EN: 'Total Interest Payable', HI: 'कुल देय ब्याज', GU: 'કુલ ચૂકવવાપાત્ર વ્યાજ' },
+  totalOutflow: { EN: 'Total Repayment (P + I)', HI: 'कुल पुनर्भुगतान (मूलधन + ब्याज)', GU: 'કુલ ચુકવણી (મૂળધન + વ્યાજ)' },
+  graceLegend: {
+    EN: 'Yellow rows = Moratorium (interest only)',
+    HI: 'पीली पंक्तियाँ = स्थगन अवधि (केवल ब्याज)',
+    GU: 'પીળી હરોળ = મોરેટોરિયમ (ફક્ત વ્યાજ)',
+  },
 };
 
 const formatINR = (val: number) =>
@@ -47,11 +56,15 @@ const formatINR = (val: number) =>
 export default function RepaymentSchedule({
   schedule,
   totalLoan,
+  totalProjectSize,
   interestRate,
   tenureMonths,
   gracePeriodMonths,
   capexAmount,
   opexAmount,
+  capexPercent,
+  opexPercent,
+  allocationBreakdown = [],
   language,
 }: RepaymentScheduleProps) {
   const [expanded, setExpanded] = useState(false);
@@ -64,115 +77,185 @@ export default function RepaymentSchedule({
   const displaySchedule = expanded ? schedule : schedule.slice(0, 6);
 
   return (
-    <div className="bg-white rounded-xl shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-[#ECEEEF] flex flex-col overflow-hidden print-break-inside-avoid">
+    <div className="bg-white rounded-2xl shadow-[0_2px_16px_rgba(16,24,40,0.05)] border border-[#E2E6E8] flex flex-col overflow-hidden print-break-inside-avoid">
       {/* Header */}
-      <div className="px-4 py-3 border-b border-[#E6E8E9] bg-[#F8FAFB] flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Calendar className="w-5 h-5 text-[#185E20]" />
-          <h3 className="text-sm font-bold text-[#185E20]">{t('title')}</h3>
+      <div className="px-4 py-3.5 border-b border-[#E6E8E9] bg-[#F8FAFB] flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Calendar className="w-4 h-4 text-[#185E20] shrink-0" />
+          <h3 className="text-sm font-bold text-[#185E20] leading-snug">{t('title')}</h3>
         </div>
-        <span className="text-[10px] font-bold text-[#4C616C] bg-[#ECEEEF] px-2.5 py-0.5 rounded-full">
+        <span className="text-[11px] font-bold text-[#344954] bg-[#E8ECEE] px-2.5 py-0.5 rounded-full shrink-0 whitespace-nowrap">
           {interestRate}% · {tenureMonths}mo · {gracePeriodMonths}mo grace
         </span>
       </div>
 
-      <div className="p-4 md:p-5 flex flex-col gap-4">
-        {/* Fund Allocation Breakdown */}
-        <div className="bg-[#F8FAFB] rounded-lg p-3 border border-[#C0C9BB]">
-          <h4 className="text-xs font-bold text-[#191C1D] mb-2">{t('allocationTitle')}</h4>
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-[#41493E]">{t('capex')}</span>
-              <span className="text-xs font-bold text-[#0C5216]">₹{formatINR(capexAmount)} (70%)</span>
+      <div className="p-4 flex flex-col gap-4">
+        {/* Itemized Fund Allocation (100% of Total Project Cost) */}
+        <div className="bg-[#F8FAFB] rounded-xl p-3.5 border border-[#D4DDD1] space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-xs font-bold text-[#191C1D]">{t('allocationTitle')}</h4>
+            <span className="text-xs font-extrabold text-[#185E20] tabular-nums">
+              ₹{formatINR(totalProjectSize)}
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <div className="h-2.5 w-full flex rounded-full overflow-hidden bg-[#E5E9EB]">
+              <div
+                className="bg-[#185E20] h-full transition-all duration-300"
+                style={{ width: `${capexPercent}%` }}
+              />
+              <div
+                className="bg-[#F5A800] h-full transition-all duration-300"
+                style={{ width: `${opexPercent}%` }}
+              />
             </div>
-            <div className="h-2 w-full flex rounded-full overflow-hidden bg-[#ECEEEF]">
-              <div className="bg-[#91D78A] h-full" style={{ width: '70%' }} />
-              <div className="bg-[#FFB900] h-full" style={{ width: '30%' }} />
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-[#41493E]">{t('opex')}</span>
-              <span className="text-xs font-bold text-[#5C4300]">₹{formatINR(opexAmount)} (30%)</span>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px]">
+              <span className="text-[#0C5216] font-bold flex items-center gap-1.5 tabular-nums">
+                <span className="w-2 h-2 rounded-full bg-[#185E20] shrink-0" />
+                {t('capex')}: ₹{formatINR(capexAmount)} ({capexPercent}%)
+              </span>
+              <span className="text-[#6B4A00] font-bold flex items-center gap-1.5 tabular-nums">
+                <span className="w-2 h-2 rounded-full bg-[#F5A800] shrink-0" />
+                {t('opex')}: ₹{formatINR(opexAmount)} ({opexPercent}%)
+              </span>
             </div>
           </div>
+
+          {allocationBreakdown.length > 0 && (
+            <div className="pt-2.5 border-t border-[#E1E6E2] grid grid-cols-1 gap-1.5">
+              {allocationBreakdown.map((item, idx) => (
+                <div key={idx} className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="text-[#41493E] flex items-center gap-1.5 min-w-0">
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                        item.category === 'CAPEX' ? 'bg-[#185E20]' : 'bg-[#F5A800]'
+                      }`}
+                    />
+                    <span className="truncate">
+                      {lang === 'HI' ? item.labelHi : lang === 'GU' ? item.labelGu : item.label}
+                    </span>
+                  </span>
+                  <span className="font-semibold text-[#191C1D] whitespace-nowrap tabular-nums">
+                    ₹{formatINR(item.amount)}{' '}
+                    <span className="text-[#6D767B] font-normal">({item.percent}%)</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Quarterly Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs border-collapse">
-            <thead>
-              <tr className="bg-[#F2F4F5] border-b border-[#C0C9BB]">
-                <th className="text-left px-3 py-2 font-bold text-[#41493E]">{t('quarter')}</th>
-                <th className="text-left px-3 py-2 font-bold text-[#41493E]">{t('type')}</th>
-                <th className="text-right px-3 py-2 font-bold text-[#41493E]">{t('principal')}</th>
-                <th className="text-right px-3 py-2 font-bold text-[#41493E]">{t('interest')}</th>
-                <th className="text-right px-3 py-2 font-bold text-[#41493E]">{t('balance')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {displaySchedule.map((entry) => (
-                <tr
-                  key={entry.quarter}
-                  className={`border-b border-[#ECEEEF] transition-colors ${
-                    entry.type === 'MORATORIUM'
-                      ? 'bg-[#FFF8E1] hover:bg-[#FFF3C4]'
-                      : 'bg-white hover:bg-[#F8FAFB]'
-                  }`}
-                >
-                  <td className="px-3 py-2 font-bold text-[#191C1D]">Q{entry.quarter}</td>
-                  <td className="px-3 py-2">
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        entry.type === 'MORATORIUM'
-                          ? 'bg-[#FFE082] text-[#5C4300]'
-                          : 'bg-[#C8E6C9] text-[#0C5216]'
+        {/* Quarterly Repayment Table (5 crisp columns — fits comfortably in sidebar) */}
+        <div className="space-y-1.5">
+          <div className="overflow-x-auto rounded-xl border border-[#DCE2DE]">
+            <table className="w-full text-[11px] border-collapse">
+              <thead>
+                <tr className="bg-[#F2F4F5] border-b border-[#DCE2DE]">
+                  <th className="text-left px-2.5 py-2 font-bold text-[#41493E] whitespace-nowrap">
+                    {t('quarter')}
+                  </th>
+                  <th className="text-right px-2 py-2 font-bold text-[#41493E] whitespace-nowrap">
+                    {t('principal')}
+                  </th>
+                  <th className="text-right px-2 py-2 font-bold text-[#41493E] whitespace-nowrap">
+                    {t('interest')}
+                  </th>
+                  <th className="text-right px-2 py-2 font-bold text-[#41493E] whitespace-nowrap">
+                    {t('total')}
+                  </th>
+                  <th className="text-right px-2.5 py-2 font-bold text-[#41493E] whitespace-nowrap">
+                    {t('balance')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="tabular-nums">
+                {displaySchedule.map((entry) => {
+                  const pct = totalLoan > 0 ? Math.max(0, Math.min(100, (entry.balance / totalLoan) * 100)) : 0;
+                  const isGrace = entry.type === 'MORATORIUM';
+                  return (
+                    <tr
+                      key={entry.quarter}
+                      className={`border-b last:border-b-0 border-[#ECEEEF] transition-colors ${
+                        isGrace
+                          ? 'bg-[#FFF8E1] hover:bg-[#FFF2C2]'
+                          : 'bg-white hover:bg-[#F8FAFB]'
                       }`}
                     >
-                      {entry.type === 'MORATORIUM' ? t('moratorium') : t('repayment')}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2 text-right font-medium text-[#191C1D]">
-                    {entry.principalPaid === 0 ? '—' : `₹${formatINR(entry.principalPaid)}`}
-                  </td>
-                  <td className="px-3 py-2 text-right font-medium text-[#694D00]">
-                    ₹{formatINR(entry.interestPaid)}
-                  </td>
-                  <td className="px-3 py-2 text-right">
-                    <div className="flex flex-col items-end gap-0.5">
-                      <span className="font-bold text-[#191C1D]">₹{formatINR(entry.balance)}</span>
-                      <div className="h-1 w-16 bg-[#ECEEEF] rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-[#185E20] rounded-full transition-all duration-300"
-                          style={{ width: `${totalLoan > 0 ? (entry.balance / totalLoan) * 100 : 0}%` }}
-                        />
-                      </div>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                      <td className="px-2.5 py-2 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-[#191C1D]">Q{entry.quarter}</span>
+                          <span
+                            className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full leading-none ${
+                              isGrace
+                                ? 'bg-[#FFE082] text-[#5C4300]'
+                                : 'bg-[#D7EFD8] text-[#0C5216]'
+                            }`}
+                          >
+                            {isGrace ? t('moratorium') : t('repayment')}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-2 py-2 text-right font-medium text-[#191C1D] whitespace-nowrap">
+                        {entry.principalPaid === 0 ? '—' : `₹${formatINR(entry.principalPaid)}`}
+                      </td>
+                      <td className="px-2 py-2 text-right font-medium text-[#694D00] whitespace-nowrap">
+                        ₹{formatINR(entry.interestPaid)}
+                      </td>
+                      <td className="px-2 py-2 text-right font-bold text-[#185E20] whitespace-nowrap">
+                        ₹{formatINR(entry.totalPayment ?? entry.principalPaid + entry.interestPaid)}
+                      </td>
+                      <td className="px-2.5 py-2 text-right whitespace-nowrap">
+                        <div className="flex flex-col items-end gap-0.5">
+                          <span className="font-bold text-[#191C1D]">₹{formatINR(entry.balance)}</span>
+                          <div className="h-1 w-12 bg-[#E5E9EB] rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-[#185E20] rounded-full transition-all duration-300"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[10px] text-[#6B4A00] px-1">{t('graceLegend')}</p>
         </div>
 
         {/* Expand / Collapse Toggle */}
         {schedule.length > 6 && (
           <button
+            type="button"
             onClick={() => setExpanded(!expanded)}
-            className="flex items-center justify-center gap-1.5 text-xs font-bold text-[#185E20] hover:bg-[#E8F5E9] py-2 rounded-lg transition-colors cursor-pointer"
+            className="flex items-center justify-center gap-1.5 text-xs font-bold text-[#185E20] bg-[#F1F8F1] hover:bg-[#E1F1E2] border border-[#C5E1C6] py-2 rounded-xl transition-colors cursor-pointer"
           >
             {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            <span>{expanded ? t('collapse') : `${t('showAll')} (${schedule.length} quarters)`}</span>
+            <span>
+              {expanded ? t('collapse') : `${t('showAll')} (${schedule.length} quarters)`}
+            </span>
           </button>
         )}
 
-        {/* Total Interest Summary */}
-        <div className="flex items-center justify-between bg-[#F2F4F5] rounded-lg px-4 py-2.5 border border-[#C0C9BB]">
-          <div className="flex items-center gap-1.5">
-            <Info className="w-3.5 h-3.5 text-[#4C616C]" />
-            <span className="text-xs font-semibold text-[#41493E]">{t('totalInterest')}</span>
+        {/* Total Summary */}
+        <div className="bg-[#F4F6F7] rounded-xl px-3.5 py-2.5 border border-[#D7DDD9] space-y-1.5 tabular-nums">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#41493E]">
+              <Info className="w-3.5 h-3.5 text-[#4C616C] shrink-0" />
+              <span>{t('totalInterest')}</span>
+            </div>
+            <span className="text-sm font-extrabold text-[#694D00] font-display whitespace-nowrap">
+              ₹{formatINR(totalInterestPayable)}
+            </span>
           </div>
-          <span className="text-sm font-extrabold text-[#694D00] font-display">
-            ₹{formatINR(totalInterestPayable)}
-          </span>
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="text-[#4C616C] font-medium">{t('totalOutflow')}</span>
+            <span className="font-bold text-[#191C1D] whitespace-nowrap">
+              ₹{formatINR(totalLoan + totalInterestPayable)}
+            </span>
+          </div>
         </div>
       </div>
     </div>
