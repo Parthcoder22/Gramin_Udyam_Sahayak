@@ -9,7 +9,7 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
   appSubtitle: {
     EN: 'Government Concessional Credit & Advisory Portal',
     HI: 'सरकारी रियायती ऋण एवं व्यवसाय परामर्श पोर्टल',
-    GU: 'સરકારી રાહત ધિરાણ અને વ્યવસાય સલાહ પોર્ટલ',
+    GU: 'સરકારી રાહત ધિરાણ અને વ્યવસાય માર્ગદર્શન પોર્ટલ',
   },
   trackApp: {
     EN: 'Track Status',
@@ -25,18 +25,18 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
   },
   calcModeProject: {
     EN: 'Reverse: Target Project Size',
-    HI: 'रिवर्स: लक्ष्य परियोजना लागत',
-    GU: 'રિવર્સ: લક્ષ્ય પ્રોજેક્ટ ખર્ચ',
+    HI: 'लक्ष्य परियोजना लागत के अनुसार',
+    GU: 'લક્ષ્ય પ્રોજેક્ટ ખર્ચ મુજબ',
   },
   locationLabel: {
     EN: 'Location (Village / Block / District)',
     HI: 'स्थान (गाँव / ब्लॉक / जिला)',
-    GU: 'સ્થળ (ગામ / બ્લોક / જિલ્લો)',
+    GU: 'સ્થળ (ગામ / તાલુકો / જિલ્લો)',
   },
   locationPlaceholder: {
     EN: 'Enter Village / Block / District',
     HI: 'गाँव / ब्लॉक / जिला दर्ज करें',
-    GU: 'ગામ / બ્લોક / જિલ્લો દાખલ કરો',
+    GU: 'ગામ / તાલુકો / જિલ્લો દાખલ કરો',
   },
   pinPlaceholder: {
     EN: 'PIN',
@@ -50,8 +50,8 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
   },
   marginLabel: {
     EN: 'Available Margin Capital (10%)',
-    HI: 'उपलब्ध मार्जिन पूंजी (10%)',
-    GU: 'ઉપલબ્ધ માર્જિન મૂડી (10%)',
+    HI: 'उपलब्ध मार्जिन राशि (10%)',
+    GU: 'ઉપલબ્ધ માર્જિન રકમ (10%)',
   },
   targetProjectLabel: {
     EN: 'Target Project Cost (100%)',
@@ -65,8 +65,8 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
   },
   customCategoryOption: {
     EN: 'Other / Custom Business...',
-    HI: 'अन्य / कस्टम व्यवसाय...',
-    GU: 'અન્ય / કસ્ટમ વ્યવસાય...',
+    HI: 'अन्य / अपना व्यवसाय लिखें...',
+    GU: 'અન્ય / તમારો વ્યવસાય લખો...',
   },
   customCategoryPlaceholder: {
     EN: 'e.g., Poultry Farm, Beauty Parlor, Bike Repair',
@@ -75,13 +75,13 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
   },
   generateBtn: {
     EN: 'Generate Feasibility & Financial Plan',
-    HI: 'व्यवहार्यता व वित्तीय योजना बनाएं',
+    HI: 'व्यवहार्यता और वित्तीय योजना बनाएँ',
     GU: 'વ્યવહારિકતા અને નાણાકીય યોજના બનાવો',
   },
   generatingBtn: {
     EN: 'Generating Plan...',
-    HI: 'योजना बन रही है...',
-    GU: 'યોજના બની રહી છે...',
+    HI: 'योजना तैयार हो रही है...',
+    GU: 'યોજના તૈયાર થઈ રહી છે...',
   },
 
   // Financial badges
@@ -97,23 +97,23 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
   },
   totalProjectSize: {
     EN: 'Total Feasible Project Size',
-    HI: 'कुल संभावित परियोजना आकार',
-    GU: 'કુલ સંભવિત પ્રોજેક્ટ કદ',
+    HI: 'कुल संभावित परियोजना लागत',
+    GU: 'કુલ સંભવિત પ્રોજેક્ટ ખર્ચ',
   },
   shortfallTitle: {
     EN: 'Additional Equity Needed Due to Loan Cap',
-    HI: 'ऋण सीमा के कारण अतिरिक्त मार्जिन आवश्यक',
-    GU: 'લોન મર્યાદાને કારણે વધારાનું માર્જિન જરૂરી',
+    HI: 'ऋण सीमा के कारण अतिरिक्त मार्जिन राशि आवश्यक',
+    GU: 'લોન મર્યાદાને કારણે વધારાની માર્જિન રકમ જરૂરી',
   },
   exceededTitle: {
     EN: 'Project Exceeds SCA Concessional Limits (₹50 Lakh)',
-    HI: 'परियोजना SCA रियायती सीमा (₹50 लाख) से अधिक है',
-    GU: 'પ્રોજેક્ટ SCA રાહત મર્યાદા (₹50 લાખ) કરતાં વધુ છે',
+    HI: 'परियोजना SCA रियायती ऋण सीमा (₹50 लाख) से अधिक है',
+    GU: 'પ્રોજેક્ટ SCA રાહત ધિરાણ મર્યાદા (₹50 લાખ) કરતાં વધુ છે',
   },
   exceededDesc: {
     EN: 'Term Loan concessional financing is capped at ₹45 Lakh (on a ₹50 Lakh project). Consider CGTMSE, PMEGP, or Stand-Up India for larger projects.',
-    HI: 'टर्म लोन रियायती वित्तपोषण ₹45 लाख (₹50 लाख परियोजना पर) तक सीमित है। बड़ी परियोजनाओं के लिए CGTMSE या Stand-Up India देखें।',
-    GU: 'ટર્મ લોન રાહત ધિરાણ ₹45 લાખ (₹50 લાખના પ્રોજેક્ટ પર) સુધી મર્યાદિત છે. મોટા પ્રોજેક્ટ માટે CGTMSE અથવા Stand-Up India જુઓ.',
+    HI: 'टर्म लोन का रियायती वित्तपोषण ₹45 लाख (₹50 लाख की परियोजना पर) तक सीमित है। बड़ी परियोजनाओं के लिए CGTMSE, PMEGP या Stand-Up India योजनाओं पर विचार करें।',
+    GU: 'ટર્મ લોનનું રાહત ધિરાણ ₹45 લાખ (₹50 લાખના પ્રોજેક્ટ પર) સુધી મર્યાદિત છે. મોટા પ્રોજેક્ટ માટે CGTMSE, PMEGP અથવા Stand-Up India યોજનાઓ પર વિચાર કરો.',
   },
 
   // Active scheme card
@@ -124,8 +124,8 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
   },
   repaymentSummary: {
     EN: 'Repayment Summary',
-    HI: 'पुनर्भुगतान सारांश',
-    GU: 'ચુકવણી સારાંશ',
+    HI: 'ऋण पुनर्भुगतान सारांश',
+    GU: 'લોન ચુકવણી સારાંશ',
   },
   interestRate: {
     EN: 'Interest Rate',
@@ -135,7 +135,7 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
   gracePeriod: {
     EN: 'Moratorium Period',
     HI: 'ऋण स्थगन अवधि (मोरेटोरियम)',
-    GU: 'મોરેટોરિયમ અવધિ',
+    GU: 'લોન મુલતવી અવધિ (મોરેટોરિયમ)',
   },
   moratoriumInterest: {
     EN: 'Moratorium Interest / mo',
@@ -144,22 +144,22 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
   },
   estEmi: {
     EN: 'Post-Moratorium EMI',
-    HI: 'स्थगन के बाद मासिक EMI',
-    GU: 'મોરેટોરિયમ પછી માસિક EMI',
+    HI: 'स्थगन के बाद मासिक किस्त (EMI)',
+    GU: 'મોરેટોરિયમ પછી માસિક હપ્તો (EMI)',
   },
   quarterlyInstallment: {
     EN: 'Quarterly Installment',
-    HI: 'त्रैमासिक किस्त',
+    HI: 'तिमाही किस्त',
     GU: 'ત્રિમાસિક હપ્તો',
   },
   tenure: {
     EN: 'Total Tenure',
-    HI: 'कुल अवधि',
-    GU: 'કુલ મુદત',
+    HI: 'कुल ऋण अवधि',
+    GU: 'કુલ લોન મુદત',
   },
   allocationSplit: {
     EN: 'Project Allocation Split (100% Cost)',
-    HI: 'परियोजना आवंटन विभाजन (100% लागत)',
+    HI: 'परियोजना राशि विभाजन (100% लागत)',
     GU: 'પ્રોજેક્ટ ફાળવણી વિભાજન (100% ખર્ચ)',
   },
   months: {
@@ -180,18 +180,18 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
     GU: 'સ્થાનિક વ્યવહારિકતા અને સલાહ અહેવાલ',
   },
   aiLive: { EN: 'AI LIVE', HI: 'AI लाइव', GU: 'AI લાઇવ' },
-  baseTemplate: { EN: 'BASE TEMPLATE', HI: 'बेस टेम्पलेट', GU: 'બેઝ ટેમ્પલેટ' },
+  baseTemplate: { EN: 'BASE TEMPLATE', HI: 'मानक टेम्पलेट', GU: 'મૂળભૂત ટેમ્પલેટ' },
   listen: { EN: 'Listen', HI: 'सुनें', GU: 'સાંભળો' },
   stop: { EN: 'Stop', HI: 'रोकें', GU: 'રોકો' },
   loadingReport: {
     EN: 'Generating Hyper-Local Feasibility & Financial Plan...',
-    HI: 'स्थानीय व्यवहार्यता व वित्तीय योजना तैयार की जा रही है...',
+    HI: 'स्थानीय व्यवहार्यता और वित्तीय योजना तैयार की जा रही है...',
     GU: 'સ્થાનિક વ્યવહારિકતા અને નાણાકીય યોજના તૈયાર થઈ રહી છે...',
   },
   loadingSub: {
     EN: 'Retrieving government DPR chunks (RAG), checking APMC prices & nearby competitors',
-    HI: 'सरकारी DPR दस्तावेज़ (RAG), मंडी भाव और स्थानीय प्रतिस्पर्धा जांची जा रही है',
-    GU: 'સરકારી DPR દસ્તાવેજો (RAG), મંડી ભાવ અને સ્થાનિક હરીફો તપાસાય છે',
+    HI: 'सरकारी DPR दस्तावेज़ (RAG), मंडी भाव और स्थानीय प्रतिस्पर्धा की जाँच की जा रही है',
+    GU: 'સરકારી DPR દસ્તાવેજો (RAG), મંડી ભાવ અને સ્થાનિક હરીફોની તપાસ થઈ રહી છે',
   },
   estCustomers: {
     EN: 'Est. Local Customers',
@@ -200,8 +200,8 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
   },
   distChannels: {
     EN: 'Primary Distribution Channels',
-    HI: 'प्रमुख वितरण चैनल',
-    GU: 'મુખ્ય વિતરણ ચેનલો',
+    HI: 'प्रमुख बिक्री व वितरण माध्यम',
+    GU: 'મુખ્ય વેચાણ અને વિતરણ માધ્યમો',
   },
   opportunities: {
     EN: 'Opportunity Analysis',
@@ -210,27 +210,27 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
   },
   swotTitle: {
     EN: 'SWOT Analysis (Tailored to Budget)',
-    HI: 'SWOT विश्लेषण (बजट अनुसार)',
-    GU: 'SWOT વિશ્લેષણ (બજેટ મુજબ)',
+    HI: 'SWOT विश्लेषण (आपके बजट अनुसार)',
+    GU: 'SWOT વિશ્લેષણ (તમારા બજેટ મુજબ)',
   },
   strengths: { EN: 'Strengths', HI: 'ताकत (S)', GU: 'શક્તિ (S)' },
-  weaknesses: { EN: 'Weaknesses', HI: 'कमजोरी (W)', GU: 'નબળાઈ (W)' },
+  weaknesses: { EN: 'Weaknesses', HI: 'कमज़ोरी (W)', GU: 'નબળાઈ (W)' },
   oppsShort: { EN: 'Opportunities', HI: 'अवसर (O)', GU: 'તક (O)' },
   threats: { EN: 'Threats', HI: 'खतरे (T)', GU: 'જોખમ (T)' },
   localRisks: {
     EN: 'Localized Threats & Risks',
-    HI: 'स्थानीय जोखिम एवं चुनौतियाँ',
+    HI: 'स्थानीय जोखिम और चुनौतियाँ',
     GU: 'સ્થાનિક જોખમો અને પડકારો',
   },
   competitorDensity: {
     EN: 'Competitor Density',
-    HI: 'प्रतिस्पर्धी घनत्व',
-    GU: 'હરીફ ઘનતા',
+    HI: 'स्थानीय प्रतिस्पर्धा स्तर',
+    GU: 'સ્થાનિક હરીફાઈનું પ્રમાણ',
   },
   pricingBenchmark: {
     EN: 'Suggested Pricing & Market Value',
-    HI: 'सुझावित मूल्य निर्धारण व बाज़ार मूल्य',
-    GU: 'સૂચવેલ ભાવ અને બજાર મૂલ્ય',
+    HI: 'सुझावित मूल्य और बाज़ार भाव',
+    GU: 'સૂચવેલ ભાવ અને બજાર કિંમત',
   },
   localAvg: {
     EN: 'Local Avg',
@@ -244,8 +244,8 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
   },
   alternativesTitle: {
     EN: 'Alternative High-Potential Businesses for Your Location & Budget',
-    HI: 'आपके स्थान और बजट के लिए वैकल्पिक उपयुक्त व्यवसाय',
-    GU: 'તમારા સ્થળ અને બજેટ માટે વૈકલ્પિક વ્યવસાયો',
+    HI: 'आपके स्थान और बजट के लिए अन्य उपयुक्त व्यवसाय',
+    GU: 'તમારા સ્થળ અને બજેટ માટે અન્ય યોગ્ય વ્યવસાયો',
   },
   switchTo: {
     EN: 'Explore',
@@ -256,12 +256,12 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
   // Footer
   downloadDpr: {
     EN: 'Download Official DPR',
-    HI: 'आधिकारिक DPR डाउनलोड',
-    GU: 'સત્તાવાર DPR ડાઉનલોડ',
+    HI: 'आधिकारिक DPR डाउनलोड करें',
+    GU: 'સત્તાવાર DPR ડાઉનલોડ કરો',
   },
   proceedLoan: {
     EN: 'Proceed to Loan Application',
-    HI: 'ऋण आवेदन पर आगे बढ़ें',
+    HI: 'ऋण आवेदन के लिए आगे बढ़ें',
     GU: 'લોન અરજી માટે આગળ વધો',
   },
 
@@ -278,12 +278,20 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
   },
   mobileLabel: {
     EN: 'Aadhaar-Linked Mobile Number',
-    HI: 'आधार से लिंक मोबाइल नंबर',
-    GU: 'આધાર-લિંક મોબાઇલ નંબર',
+    HI: 'आधार से जुड़ा मोबाइल नंबर',
+    GU: 'આધાર સાથે જોડાયેલ મોબાઇલ નંબર',
   },
   cancel: { EN: 'Cancel', HI: 'रद्द करें', GU: 'રદ કરો' },
-  confirmApply: { EN: 'Confirm & Apply', HI: 'पुष्टि करें व आवेदन दें', GU: 'પુષ્ટિ કરો અને અરજી કરો' },
-  submitting: { EN: 'Submitting...', HI: 'जमा हो रहा है...', GU: 'સબમિટ થાય છે...' },
+  confirmApply: {
+    EN: 'Confirm & Apply',
+    HI: 'पुष्टि करें और आवेदन भेजें',
+    GU: 'પુષ્ટિ કરો અને અરજી મોકલો',
+  },
+  submitting: {
+    EN: 'Submitting...',
+    HI: 'आवेदन जमा हो रहा है...',
+    GU: 'અરજી સબમિટ થઈ રહી છે...',
+  },
 
   // Chat
   askAiTitle: {
@@ -293,7 +301,7 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
   },
   askAiPlaceholder: {
     EN: 'Ask anything about your plan, subsidy, risks, pricing...',
-    HI: 'अपनी योजना, सब्सिडी, जोखिम या मूल्य के बारे में पूछें...',
+    HI: 'अपनी योजना, सब्सिडी, जोखिम या भाव के बारे में पूछें...',
     GU: 'તમારી યોજના, સબસિડી, જોખમ અથવા ભાવ વિશે પૂછો...',
   },
   send: { EN: 'Send', HI: 'भेजें', GU: 'મોકલો' },
@@ -301,12 +309,12 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
   // Tracker
   trackerTitle: {
     EN: 'Track Application Status & Saved Plans',
-    HI: 'आवेदन स्थिति एवं सहेजी गई योजनाएं',
-    GU: 'અરજી સ્થિતિ અને સાચવેલી યોજનાઓ',
+    HI: 'आवेदन स्थिति और सहेजी गई योजनाएँ',
+    GU: 'અરજીની સ્થિતિ અને સાચવેલી યોજનાઓ',
   },
   checkStatus: {
     EN: 'Check Status',
-    HI: 'स्थिति जांचें',
+    HI: 'स्थिति जाँचें',
     GU: 'સ્થિતિ તપાસો',
   },
   close: { EN: 'Close', HI: 'बंद करें', GU: 'બંધ કરો' },
@@ -314,6 +322,10 @@ export const UI_TEXT: Record<string, Record<AppLanguage, string>> = {
 
 export function tr(key: string, lang: AppLanguage): string {
   return UI_TEXT[key]?.[lang] || UI_TEXT[key]?.EN || key;
+}
+
+function cleanSpeechSegment(value: string | undefined | null): string {
+  return (value ?? '').replace(/\s+/g, ' ').replace(/[.।,;:\s]+$/g, '').trim();
 }
 
 export function buildSpeechText(params: {
@@ -330,42 +342,119 @@ export function buildSpeechText(params: {
   emiAmount: string;
   activeScheme: string;
 }): string {
-  const { lang, businessCategory, location, customers, opportunities, swot, risks, benchmarkPrice, benchmarkUnit, loanAmount, emiAmount, activeScheme } = params;
+  const {
+    lang,
+    businessCategory,
+    location,
+    customers,
+    opportunities,
+    swot,
+    risks,
+    benchmarkPrice,
+    benchmarkUnit,
+    loanAmount,
+    emiAmount,
+    activeScheme,
+  } = params;
+
+  const cleanLocation = cleanSpeechSegment(location);
+  const cleanCategory = cleanSpeechSegment(businessCategory);
+  const cleanCustomers = cleanSpeechSegment(customers);
+  const cleanOpps = (opportunities || []).slice(0, 2).map(cleanSpeechSegment).filter(Boolean);
+  const cleanRisks = (risks || []).slice(0, 2).map(cleanSpeechSegment).filter(Boolean);
+  const cleanPrice = cleanSpeechSegment(`${benchmarkPrice ?? ''} ${benchmarkUnit ?? ''}`);
+  const cleanScheme = cleanSpeechSegment(activeScheme);
+  const cleanLoan = cleanSpeechSegment(loanAmount);
+  const cleanEmi = cleanSpeechSegment(emiAmount);
 
   if (lang === 'HI') {
+    const swotParts = [
+      cleanSpeechSegment(swot?.s) ? `ताकत ${cleanSpeechSegment(swot.s)}` : '',
+      cleanSpeechSegment(swot?.w) ? `कमज़ोरी ${cleanSpeechSegment(swot.w)}` : '',
+      cleanSpeechSegment(swot?.o) ? `अवसर ${cleanSpeechSegment(swot.o)}` : '',
+      cleanSpeechSegment(swot?.t) ? `खतरा ${cleanSpeechSegment(swot.t)}` : '',
+    ].filter(Boolean);
+
     return [
-      `${location} में ${businessCategory} के लिए व्यवहार्यता रिपोर्ट।`,
-      `अनुमानित स्थानीय ग्राहक: ${customers}।`,
-      `मुख्य अवसर: ${opportunities.slice(0, 2).join('. ')}।`,
-      `SWOT विश्लेषण: ताकत ${swot.s}, कमजोरी ${swot.w}, अवसर ${swot.o}, खतरा ${swot.t}।`,
-      `प्रमुख जोखिम: ${risks.slice(0, 2).join('. ')}।`,
-      `सुझावित मूल्य: ${benchmarkPrice} ${benchmarkUnit}।`,
-      `पात्र योजना ${activeScheme}। अधिकतम ऋण पात्रता ${loanAmount} रुपये।`,
-      `अनुमानित मासिक किस्त लगभग ${emiAmount} रुपये है।`,
-    ].join(' ');
+      cleanLocation && cleanCategory ? `${cleanLocation} में ${cleanCategory} के लिए व्यवहार्यता रिपोर्ट।` : '',
+      cleanCustomers ? `अनुमानित स्थानीय ग्राहक ${cleanCustomers}।` : '',
+      cleanOpps.length === 1
+        ? `मुख्य अवसर है ${cleanOpps[0]}।`
+        : cleanOpps.length > 1
+          ? `मुख्य अवसर हैं ${cleanOpps.join(', और ')}।`
+          : '',
+      swotParts.length > 0 ? `SWOT सारांश: ${swotParts.join('। ')}।` : '',
+      cleanRisks.length === 1
+        ? `प्रमुख जोखिम है ${cleanRisks[0]}।`
+        : cleanRisks.length > 1
+          ? `प्रमुख जोखिम हैं ${cleanRisks.join(', और ')}।`
+          : '',
+      cleanPrice ? `सुझावित बाज़ार मूल्य ${cleanPrice} है।` : '',
+      cleanScheme ? `आपकी पात्र योजना ${cleanScheme} है।` : '',
+      cleanLoan ? `अधिकतम रियायती ऋण पात्रता ${cleanLoan} रुपये है।` : '',
+      cleanEmi ? `मोरेटोरियम के बाद अनुमानित मासिक किस्त लगभग ${cleanEmi} रुपये है।` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
   }
 
   if (lang === 'GU') {
+    const swotParts = [
+      cleanSpeechSegment(swot?.s) ? `શક્તિ ${cleanSpeechSegment(swot.s)}` : '',
+      cleanSpeechSegment(swot?.w) ? `નબળાઈ ${cleanSpeechSegment(swot.w)}` : '',
+      cleanSpeechSegment(swot?.o) ? `તક ${cleanSpeechSegment(swot.o)}` : '',
+      cleanSpeechSegment(swot?.t) ? `જોખમ ${cleanSpeechSegment(swot.t)}` : '',
+    ].filter(Boolean);
+
     return [
-      `${location} માં ${businessCategory} માટે વ્યવહારિકતા અહેવાલ.`,
-      `અંદાજિત સ્થાનિક ગ્રાહકો: ${customers}.`,
-      `મુખ્ય તકો: ${opportunities.slice(0, 2).join('. ')}.`,
-      `SWOT વિશ્લેષણ: શક્તિ ${swot.s}, નબળાઈ ${swot.w}, તક ${swot.o}, જોખમ ${swot.t}.`,
-      `મુખ્ય જોખમો: ${risks.slice(0, 2).join('. ')}.`,
-      `સૂચવેલ ભાવ: ${benchmarkPrice} ${benchmarkUnit}.`,
-      `પાત્ર યોજના ${activeScheme}. મહત્તમ લોન પાત્રતા ${loanAmount} રૂપિયા.`,
-      `અંદાજિત માસિક હપ્તો આશરે ${emiAmount} રૂપિયા છે.`,
-    ].join(' ');
+      cleanLocation && cleanCategory ? `${cleanLocation} માં ${cleanCategory} માટે વ્યવહારિકતા અહેવાલ.` : '',
+      cleanCustomers ? `અંદાજિત સ્થાનિક ગ્રાહકો ${cleanCustomers}.` : '',
+      cleanOpps.length === 1
+        ? `મુખ્ય તક છે ${cleanOpps[0]}.`
+        : cleanOpps.length > 1
+          ? `મુખ્ય તકો છે ${cleanOpps.join(', અને ')}.`
+          : '',
+      swotParts.length > 0 ? `SWOT સારાંશ: ${swotParts.join('. ')}.` : '',
+      cleanRisks.length === 1
+        ? `મુખ્ય જોખમ છે ${cleanRisks[0]}.`
+        : cleanRisks.length > 1
+          ? `મુખ્ય જોખમો છે ${cleanRisks.join(', અને ')}.`
+          : '',
+      cleanPrice ? `સૂચવેલ બજાર ભાવ ${cleanPrice} છે.` : '',
+      cleanScheme ? `તમારી પાત્ર યોજના ${cleanScheme} છે.` : '',
+      cleanLoan ? `મહત્તમ રાહત લોન પાત્રતા ${cleanLoan} રૂપિયા છે.` : '',
+      cleanEmi ? `મોરેટોરિયમ પછી અંદાજિત માસિક હપ્તો આશરે ${cleanEmi} રૂપિયા છે.` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
   }
 
+  const swotParts = [
+    cleanSpeechSegment(swot?.s) ? `Strength is ${cleanSpeechSegment(swot.s)}` : '',
+    cleanSpeechSegment(swot?.w) ? `Weakness is ${cleanSpeechSegment(swot.w)}` : '',
+    cleanSpeechSegment(swot?.o) ? `Opportunity is ${cleanSpeechSegment(swot.o)}` : '',
+    cleanSpeechSegment(swot?.t) ? `Threat is ${cleanSpeechSegment(swot.t)}` : '',
+  ].filter(Boolean);
+
   return [
-    `Feasibility Report for ${businessCategory} in ${location}.`,
-    `Estimated local customers: ${customers}.`,
-    `Top opportunities: ${opportunities.slice(0, 2).join('. ')}.`,
-    `SWOT summary: Strength is ${swot.s}. Weakness is ${swot.w}. Opportunity is ${swot.o}. Threat is ${swot.t}.`,
-    `Key risks: ${risks.slice(0, 2).join('. ')}.`,
-    `Suggested pricing: ${benchmarkPrice} ${benchmarkUnit}.`,
-    `Eligible scheme is ${activeScheme}. Loan eligibility is ${loanAmount} rupees.`,
-    `Post-moratorium monthly EMI is approximately ${emiAmount} rupees.`,
-  ].join(' ');
+    cleanLocation && cleanCategory ? `Feasibility report for ${cleanCategory} in ${cleanLocation}.` : '',
+    cleanCustomers ? `Estimated local customers: ${cleanCustomers}.` : '',
+    cleanOpps.length === 1
+      ? `Top opportunity is ${cleanOpps[0]}.`
+      : cleanOpps.length > 1
+        ? `Top opportunities are ${cleanOpps.join(', and ')}.`
+        : '',
+    swotParts.length > 0 ? `SWOT summary: ${swotParts.join('. ')}.` : '',
+    cleanRisks.length === 1
+      ? `Key risk is ${cleanRisks[0]}.`
+      : cleanRisks.length > 1
+        ? `Key risks are ${cleanRisks.join(', and ')}.`
+        : '',
+    cleanPrice ? `Suggested pricing is ${cleanPrice}.` : '',
+    cleanScheme ? `Eligible scheme is ${cleanScheme}.` : '',
+    cleanLoan ? `Maximum concessional loan eligibility is ${cleanLoan} rupees.` : '',
+    cleanEmi ? `Post-moratorium monthly EMI is approximately ${cleanEmi} rupees.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
